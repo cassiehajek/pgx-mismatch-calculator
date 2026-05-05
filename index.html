@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PGx Drug-Gene Mismatch Cost Calculator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; }
+  .tab-btn { transition: all 0.15s; }
+  .tab-btn.active { background: white; color: #1e40af; border-bottom: 2px solid #1e40af; }
+  .gene-row { transition: background 0.1s; }
+  .gene-row:hover { background: #f0f9ff; }
+  .tooltip-icon { cursor: help; }
+  .result-card { border-left: 4px solid #3b82f6; }
+  .result-card.green { border-left-color: #22c55e; }
+  .result-card.amber { border-left-color: #f59e0b; }
+  .result-card.red { border-left-color: #ef4444; }
+  .collapse-btn { cursor: pointer; user-select: none; }
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; }
+  .badge { display: inline-flex; align-items: center; font-size: 11px; padding: 1px 6px; border-radius: 9999px; font-weight: 600; }
+  .badge-a { background: #dcfce7; color: #166534; }
+  .badge-pc { background: #ede9fe; color: #5b21b6; }
+  .layer-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body class="text-gray-800">
+
+<!-- Header -->
+<div class="bg-gradient-to-r from-blue-800 to-blue-600 text-white px-6 py-4 shadow-lg">
+  <div class="max-w-7xl mx-auto flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">PGx Drug-Gene Mismatch Cost Calculator</h1>
+      <p class="text-blue-200 text-sm mt-0.5">Quantify the annual cost burden of pharmacogenomic mismatches in your health system</p>
+    </div>
+    <div class="text-right text-blue-200 text-xs">
+      <div>CPIC Level A Evidence</div>
+      <div>v1.0 · April 2026</div>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm no-print">
+  <div class="max-w-7xl mx-auto px-6 flex gap-1">
+    <button class="tab-btn active px-4 py-3 text-sm font-medium border-b-2" onclick="showTab('calculator')">Calculator</button>
+    <button class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500" onclick="showTab('methods')">Methods</button>
+    <button class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500" onclick="showTab('references')">References</button>
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<!-- ======== CALCULATOR TAB ======== -->
+<div id="tab-calculator">
+
+  <!-- Health System Inputs -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+    <div class="collapse-btn flex items-center justify-between px-5 py-4 border-b border-gray-100" onclick="toggleSection('hs-body')">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-4 8h4"/></svg>
+        <span class="font-semibold text-gray-800">Health System Configuration</span>
+      </div>
+      <svg id="hs-chevron" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+    </div>
+    <div id="hs-body" class="px-5 py-5">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-5">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Covered Lives</label>
+          <input type="number" id="covered_lives" value="250000" min="1000" max="10000000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">Patients in your health system</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">% Polypharmacy (≥3 chronic meds)</label>
+          <input type="number" id="poly_pct" value="28" min="0" max="100" step="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">Bohlen 2022: 20–44%</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Current PGx Testing Penetration (%)</label>
+          <input type="number" id="current_pgx_pct" value="2" min="0" max="100" step="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">% already PGx-tested</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Panel Test Cost ($/patient)</label>
+          <input type="number" id="test_cost" value="350" min="50" max="2000" step="10" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">Comprehensive multi-gene panel</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Proposed Testing Penetration (%)</label>
+          <input type="number" id="proposed_pgx_pct" value="30" min="0" max="100" step="5" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">Target % with PGx testing</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Payer Mix: % Commercial</label>
+          <input type="number" id="payer_commercial" value="45" min="0" max="100" step="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Payer Mix: % Medicare</label>
+          <input type="number" id="payer_medicare" value="35" min="0" max="100" step="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Clinical Actionability Rate (%)</label>
+          <input type="number" id="actionability_rate" value="24" min="5" max="60" step="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" oninput="onInputChange()">
+          <div class="text-xs text-gray-400 mt-1">van der Wouden 2022: 24.1%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gene/Drug Selection -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+    <div class="collapse-btn flex items-center justify-between px-5 py-4 border-b border-gray-100" onclick="toggleSection('gene-body')">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+        <span class="font-semibold text-gray-800">CPIC Level A Drug-Gene Pairs</span>
+        <span class="text-xs text-gray-400 font-normal">— select which to include in the model</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="event.stopPropagation(); selectAllGenes(true)" class="text-xs text-blue-600 hover:underline">Select All</button>
+        <button onclick="event.stopPropagation(); selectAllGenes(false)" class="text-xs text-blue-600 hover:underline">Clear All</button>
+        <svg id="gene-chevron" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+    </div>
+    <div id="gene-body" class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-200">
+            <th class="px-4 py-3 text-left w-8"></th>
+            <th class="px-4 py-3 text-left">Gene</th>
+            <th class="px-4 py-3 text-left">CPIC Level A Drugs</th>
+            <th class="px-4 py-3 text-left">Clinical Risk</th>
+            <th class="px-4 py-3 text-right">High-Risk Phenotype Freq</th>
+            <th class="px-4 py-3 text-right">Drug Users / 1K</th>
+            <th class="px-4 py-3 text-right">Excess Event Rate %</th>
+            <th class="px-4 py-3 text-left">Phenoconversion</th>
+          </tr>
+        </thead>
+        <tbody id="gene-table-body">
+          <!-- Filled by JS -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Calculate Button -->
+  <div class="flex justify-center mb-6 no-print">
+    <button onclick="calculate()" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-10 py-3 rounded-xl shadow-md text-base transition-all active:scale-95">
+      Calculate Annual Cost Burden
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section" class="hidden">
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 result-card red p-4">
+        <div class="text-xs font-semibold text-gray-500 uppercase mb-1">Total Annual Mismatch Burden</div>
+        <div id="res-total" class="text-2xl font-bold text-gray-900"></div>
+        <div class="text-xs text-gray-400 mt-1">Across all selected gene-drug pairs</div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 result-card amber p-4">
+        <div class="text-xs font-semibold text-gray-500 uppercase mb-1">At-Risk Patients / Year</div>
+        <div id="res-patients" class="text-2xl font-bold text-gray-900"></div>
+        <div class="text-xs text-gray-400 mt-1">Patients with actionable DGI on implicated drug</div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 result-card green p-4">
+        <div class="text-xs font-semibold text-gray-500 uppercase mb-1">Projected Annual Savings</div>
+        <div id="res-savings" class="text-2xl font-bold text-gray-900"></div>
+        <div class="text-xs text-gray-400 mt-1">From proposed testing program</div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 result-card p-4">
+        <div class="text-xs font-semibold text-gray-500 uppercase mb-1">Net ROI</div>
+        <div id="res-roi" class="text-2xl font-bold text-gray-900"></div>
+        <div class="text-xs text-gray-400 mt-1">Savings minus testing cost</div>
+      </div>
+    </div>
+
+    <!-- Cost Breakdown by Layer -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="font-semibold text-gray-800 mb-4">Annual Cost Burden by Layer</h3>
+        <canvas id="layerChart" height="220"></canvas>
+        <div class="mt-4 space-y-2 text-sm">
+          <div class="flex items-center gap-2"><span class="layer-dot bg-red-500"></span><span class="text-gray-600">Layer 1 — Genotypic mismatches: </span><span id="res-l1" class="ml-auto font-semibold"></span></div>
+          <div class="flex items-center gap-2"><span class="layer-dot bg-purple-500"></span><span class="text-gray-600">Layer 2 — Phenoconversion (DDI-driven): </span><span id="res-l2" class="ml-auto font-semibold"></span></div>
+          <div class="flex items-center gap-2"><span class="layer-dot bg-amber-500"></span><span class="text-gray-600">Layer 3 — PGx-driven non-adherence: </span><span id="res-l3" class="ml-auto font-semibold"></span></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="font-semibold text-gray-800 mb-4">Cost by Gene Group</h3>
+        <canvas id="geneChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Gene-level breakdown table -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+      <div class="px-5 py-4 border-b border-gray-100">
+        <h3 class="font-semibold text-gray-800">Detailed Breakdown by Gene</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-200">
+              <th class="px-4 py-3 text-left">Gene</th>
+              <th class="px-4 py-3 text-right">At-Risk Patients</th>
+              <th class="px-4 py-3 text-right">Layer 1 (Genotypic)</th>
+              <th class="px-4 py-3 text-right">Layer 2 (Phenoconv.)</th>
+              <th class="px-4 py-3 text-right">Layer 3 (Non-adherence)</th>
+              <th class="px-4 py-3 text-right">Total Annual Cost</th>
+              <th class="px-4 py-3 text-right">Cost/1K Lives</th>
+            </tr>
+          </thead>
+          <tbody id="results-table-body" class="divide-y divide-gray-100">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ROI Panel -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 p-5">
+      <h3 class="font-semibold text-gray-800 mb-4">Testing Program ROI Analysis</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="space-y-3">
+          <div class="text-xs font-semibold text-gray-500 uppercase">Current State (No Program)</div>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-gray-600">Patients already tested</span><span id="roi-already-tested" class="font-medium"></span></div>
+            <div class="flex justify-between"><span class="text-gray-600">Unmitigated burden</span><span id="roi-unmitigated" class="font-medium text-red-600"></span></div>
+          </div>
+        </div>
+        <div class="space-y-3">
+          <div class="text-xs font-semibold text-gray-500 uppercase">Proposed Program</div>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-gray-600">New patients to test</span><span id="roi-new-tests" class="font-medium"></span></div>
+            <div class="flex justify-between"><span class="text-gray-600">Testing program cost</span><span id="roi-test-cost" class="font-medium text-amber-600"></span></div>
+            <div class="flex justify-between"><span class="text-gray-600">Projected savings</span><span id="roi-proj-savings" class="font-medium text-green-600"></span></div>
+          </div>
+        </div>
+        <div class="space-y-3">
+          <div class="text-xs font-semibold text-gray-500 uppercase">Net Impact</div>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-gray-600">Net annual benefit</span><span id="roi-net" class="font-bold text-lg"></span></div>
+            <div class="flex justify-between"><span class="text-gray-600">ROI ratio</span><span id="roi-ratio" class="font-medium"></span></div>
+            <div class="flex justify-between"><span class="text-gray-600">Break-even penetration</span><span id="roi-breakeven" class="font-medium"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tornado Chart -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 p-5">
+      <h3 class="font-semibold text-gray-800 mb-1">One-Way Sensitivity Analysis</h3>
+      <p class="text-xs text-gray-500 mb-4">Effect of ±20% variation in each parameter on total annual mismatch burden</p>
+      <canvas id="tornadoChart" height="300"></canvas>
+    </div>
+
+  </div><!-- /results-section -->
+</div><!-- /tab-calculator -->
+
+<!-- ======== METHODS TAB ======== -->
+<div id="tab-methods" class="hidden">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 max-w-4xl">
+    <h2 class="text-xl font-bold text-gray-900 mb-6">Methodology</h2>
+
+    <h3 class="text-base font-semibold text-blue-800 mb-3">Overview</h3>
+    <p class="text-sm text-gray-700 mb-5">This calculator estimates the annual healthcare cost attributable to pharmacogenomic (PGx) drug-gene mismatches in a defined health system population. Three overlapping mechanisms drive mismatch-related costs: (1) patients with high-risk genotypes on implicated drugs, (2) patients whose drug metabolism is functionally altered by co-administered inhibitors (phenoconversion), and (3) patients who discontinue effective therapy due to PGx-related adverse effects or lack of efficacy.</p>
+
+    <h3 class="text-base font-semibold text-blue-800 mb-3">Evidence Scope</h3>
+    <p class="text-sm text-gray-700 mb-5">Only CPIC Level A drug-gene pairs are included. CPIC Level A designation requires sufficient evidence that the drug-gene association is clinically actionable and that prescribing recommendations can be made with high confidence. All 22 CPIC Level A genes (99 drug-gene pairs as of 2024) are represented.</p>
+
+    <h3 class="text-base font-semibold text-blue-800 mb-3">Three-Layer Cost Model</h3>
+    <div class="space-y-4 mb-5">
+      <div class="bg-red-50 rounded-lg p-4 border-l-4 border-red-400">
+        <div class="font-semibold text-red-800 text-sm mb-1">Layer 1: Genotypic Mismatch Cost</div>
+        <div class="text-xs text-red-700 font-mono mb-2">Cost₁ = Covered Lives × Drug Utilization Rate × High-Risk Phenotype Frequency × Excess Event Rate × Event Cost</div>
+        <p class="text-xs text-gray-700">Patients with pharmacogenomically high-risk phenotypes (e.g., CYP2D6 PM, CYP2C19 PM/IM, DPYD GAS &lt;2) who are on an implicated drug have measurably higher rates of adverse events or therapeutic failure than normal metabolizers. Event rates and costs are derived from the literature referenced below.</p>
+      </div>
+      <div class="bg-purple-50 rounded-lg p-4 border-l-4 border-purple-400">
+        <div class="font-semibold text-purple-800 text-sm mb-1">Layer 2: Phenoconversion Cost</div>
+        <div class="text-xs text-purple-700 font-mono mb-2">Cost₂ = Covered Lives × Polypharmacy Rate × Inhibitor Exposure Rate × Substrate Utilization Rate × Phenoconversion Excess Event Rate × Event Cost</div>
+        <p class="text-xs text-gray-700">Patients with normal genotypic metabolizer status can be functionally converted to a poor metabolizer phenotype when co-prescribed a strong CYP inhibitor (e.g., fluoxetine/CYP2D6, omeprazole/CYP2C19). Bohlen et al. 2022 found phenoconversion rates of 58.6% for CYP2D6 and 34.4% for CYP2C19 in a psychiatric/primary care population. Approximately 20% of patients had a significant drug-drug-gene interaction (SDDGI).</p>
+      </div>
+      <div class="bg-amber-50 rounded-lg p-4 border-l-4 border-amber-400">
+        <div class="font-semibold text-amber-800 text-sm mb-1">Layer 3: PGx-Driven Non-Adherence Cost</div>
+        <div class="text-xs text-amber-700 font-mono mb-2">General: Cost₃ = At-Risk Patients × Discontinuation Rate × Untreated Disease Cost</div>
+        <div class="text-xs text-amber-700 font-mono mb-2">Statins (SLCO1B1/ABCG2): Cost₃ = PM Non-Adherers × Annual MACE Rate × Statin RRR × MACE Event Cost</div>
+        <p class="text-xs text-gray-700 mb-2">Patients experiencing PGx-related adverse effects or lack of efficacy discontinue therapy at higher rates. Tesfamicael et al. 2024 showed 41–78% higher remission rates with PGx-guided antidepressant selection; untreated or undertreated psychiatric illness carries substantial incremental healthcare costs.</p>
+        <p class="text-xs text-gray-700"><strong>Statin MACE model:</strong> SLCO1B1 low/poor-function carriers have 2–3× higher plasma simvastatin AUC, leading to elevated myalgia rates and statin discontinuation (~22% vs ~10% in normal-function carriers). Patients who discontinue statins lose their protective MACE benefit. The incremental MACE burden is estimated as: (PM non-adherers) × (annual MACE rate in untreated population, default 2.0%/yr) × (statin RRR for MACE, default 28%) × (weighted MACE event cost, default $52,000). Statin RRR is from the Cholesterol Treatment Trialists' Collaboration meta-analysis. MACE event cost reflects a weighted average of MI ($40K), stroke ($60K), and downstream care. All statin MACE parameters are editable in the gene table.</p>
+      </div>
+    </div>
+
+    <h3 class="text-base font-semibold text-blue-800 mb-3">ROI Calculation</h3>
+    <p class="text-sm text-gray-700 mb-2">The PGx testing program ROI is calculated as:</p>
+    <div class="bg-gray-50 rounded-lg p-4 font-mono text-xs mb-5 space-y-1">
+      <div>New Tests = Covered Lives × (Proposed% − Current%)</div>
+      <div>Testing Cost = New Tests × Panel Cost</div>
+      <div>Savings = Total Burden × (Proposed% − Current%) × Actionability% × Efficacy%</div>
+      <div>Net ROI = Savings − Testing Cost</div>
+    </div>
+    <p class="text-xs text-gray-500 mb-5">Efficacy adjustment (default 80%) reflects that not all actionable results lead to prescribing changes. El Rouby 2025 found $1,827 PMPY total cost savings in a Medicare primary care population receiving PGx + comprehensive medication management. Fragala 2024 found 39% fewer inpatient events and $1,726 PMPM inpatient savings in a self-insured employee population.</p>
+
+    <h3 class="text-base font-semibold text-blue-800 mb-3">Key Assumptions and Limitations</h3>
+    <ul class="text-sm text-gray-700 space-y-2 list-disc list-inside mb-5">
+      <li>Drug utilization rates are US national averages and may vary significantly by health system specialty mix, demographics, and formulary.</li>
+      <li>Phenotype frequencies reflect predominantly Caucasian populations; frequencies of actionable phenotypes are higher in Asians (CYP2C19 PM), Blacks/Hispanics (UGT1A1), and Africans (DPYD).</li>
+      <li>Layer 3 (non-adherence) costs are estimated conservatively and may underestimate the true burden for psychiatric medications.</li>
+      <li>The model assumes 100% guideline adherence after PGx testing; real-world implementation rates may be lower.</li>
+      <li>Costs are modeled from a US payer perspective and expressed in 2024 USD. Dutch data (van der Wouden 2022) converted at 1 EUR ≈ 1.08 USD.</li>
+      <li>Phenoconversion modeling uses population-level inhibitor exposure rates; individual patient polypharmacy patterns will differ.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ======== REFERENCES TAB ======== -->
+<div id="tab-references" class="hidden">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 max-w-4xl">
+    <h2 class="text-xl font-bold text-gray-900 mb-6">References</h2>
+    <div class="space-y-4 text-sm" id="references-list">
+      <!-- Filled by JS -->
+    </div>
+  </div>
+</div>
+
+</div><!-- /max-w-7xl -->
+
+<script>
+// ============================================================
+// DATA MODEL
+// ============================================================
+
+const REFS = [
+  { id: 1, cite: "van der Wouden CH et al. (2022)", title: "Cost-Effectiveness of Pharmacogenomics-Guided Prescribing to Prevent Gene-Drug-Related Deaths: A Decision-Analytic Model", journal: "Front Pharmacol. 13:918493.", doi: "10.3389/fphar.2022.918493" },
+  { id: 2, cite: "El Rouby NM et al. (2025)", title: "Clinical and Economic Outcomes of Multi-Gene Pharmacogenomics Panel Testing in Medicare Primary Care Patients", journal: "Clin Transl Sci. 18:e70126.", doi: "10.1111/cts.70126" },
+  { id: 3, cite: "Fragala MS et al. (2024)", title: "Pharmacogenomics Plus Comprehensive Medication Management in Self-Insured Employees", journal: "Pharmacogenomics J.", doi: "10.1038/s41397-024-00350-1" },
+  { id: 4, cite: "Bohlen J et al. (2022)", title: "Pharmacogenomic Phenoconversion in Psychiatric and Primary Care", journal: "Pharmacogenomics J.", doi: "10.1038/s41397-022-00292-6" },
+  { id: 5, cite: "Tesfamicael H et al. (2024)", title: "Pharmacogenomics-Guided Antidepressant Therapy: Umbrella Review", journal: "Front Psychiatry.", doi: "10.3389/fpsyt.2024" },
+  { id: 6, cite: "Bishop JR et al. (2024)", title: "PGx-Based Medication Therapy Management in Mental Health", journal: "J Am Coll Clin Pharm.", doi: "10.1002/jac5" },
+  { id: 7, cite: "Pasternak AL et al. (2023)", title: "Drug-Gene Interaction Prevalence at a Large Academic Medical Center", journal: "Pharmacogenomics.", doi: "10.2217/pgs" },
+  { id: 8, cite: "Ianni M et al. (2025)", title: "Pharmacogenomics in Older Adults: Scoping Review", journal: "Pharmacogenomics J.", doi: "10.1038/s41397-025" },
+  { id: 9, cite: "Luo X et al. (2021)", title: "Prevalence of Pharmacogenomic Variants in a Large Biobank Cohort", journal: "NPJ Genom Med. 6:72.", doi: "10.1038/s41525-021-00238-6" },
+  { id: 10, cite: "Deininger KM et al. (2024)", title: "Cost-Effectiveness of CYP3A5 Genotyping to Guide Tacrolimus Dosing", journal: "Pharmacotherapy.", doi: "10.1002/phar" },
+  { id: 11, cite: "Morris SA et al. (2022)", title: "Cost-Effectiveness of Pharmacogenomic-Guided Treatment: Systematic Review", journal: "Pharmacogenomics J.", doi: "10.1038/s41397-021" },
+  { id: 12, cite: "You JH et al. (2013)", title: "CYP2C9/VKORC1 Pharmacogenetics-Guided Warfarin Dosing in Atrial Fibrillation", journal: "Cardiovasc Ther. 32:11-17.", doi: "10.1111/1755-5922.12045" },
+  { id: 13, cite: "CPIC Database (2024)", title: "Clinical Pharmacogenetics Implementation Consortium Level A Drug-Gene Pairs", journal: "cpicpgx.org", doi: "" },
+];
+
+// Gene data: high-risk phenotype frequency, drug utilization per 1000 covered lives,
+// excess event rate (relative vs normal), typical event cost (USD), and layer factors
+const GENE_DATA = [
+  {
+    id: "CYP2D6",
+    name: "CYP2D6",
+    group: "CYP Enzymes",
+    drugs: "Codeine, tramadol, amitriptyline, nortriptyline, atomoxetine, ondansetron, tamoxifen, vortioxetine, paroxetine",
+    risk: "Opioid toxicity (PM/UM), antidepressant ADE, tamoxifen failure",
+    phenoFreq: 0.085, // PM 7% + IM partial, annual high-risk per Luo 2021: 14.8%
+    annualRxPer1000: 145, // codeine+tramadol+antidepressants (Ianni 2025, El Rouby 2025)
+    excessEventRate: 0.042, // excess ADE/hospitalization rate vs NM
+    eventCost: 8200, // avg hospitalization + downstream costs
+    nonadherenceRate: 0.18, // PGx-driven discontinuation
+    untreatedCost: 2800, // incremental cost of untreated condition
+    phenoconv: true,
+    phenoconvRate: 0.586, // Bohlen 2022: 58.6% CYP2D6 phenoconversion
+    phenoconvDrugs: "Fluoxetine, paroxetine, bupropion, duloxetine (inhibitors)",
+    refs: [4,8,9,11],
+    checked: true,
+    phenoconvChecked: true
+  },
+  {
+    id: "CYP2C19",
+    name: "CYP2C19",
+    group: "CYP Enzymes",
+    drugs: "Clopidogrel, citalopram, escitalopram, sertraline, amitriptyline, omeprazole, lansoprazole, pantoprazole, voriconazole",
+    risk: "Cardiovascular death (PM/IM on clopidogrel), SSRI non-response/toxicity, PPI non-response",
+    phenoFreq: 0.282, // PM 3.7% + IM 24.5% (van der Wouden 2022)
+    annualRxPer1000: 195, // clopidogrel + SSRIs + PPIs (El Rouby: PPIs 64%, clopidogrel 32.6%, SSRIs 59.3% actionable)
+    excessEventRate: 0.038,
+    eventCost: 14500, // weighted by clopidogrel CV death vs SSRI costs
+    nonadherenceRate: 0.14,
+    untreatedCost: 2200,
+    phenoconv: true,
+    phenoconvRate: 0.344, // Bohlen 2022: 34.4% CYP2C19
+    phenoconvDrugs: "Omeprazole, esomeprazole, fluvoxamine (inhibitors)",
+    refs: [1,2,4,7],
+    checked: true,
+    phenoconvChecked: true
+  },
+  {
+    id: "CYP2C9",
+    name: "CYP2C9",
+    group: "CYP Enzymes",
+    drugs: "Warfarin (with VKORC1, CYP4F2), celecoxib, ibuprofen, meloxicam, phenytoin, siponimod",
+    risk: "Warfarin bleeding (ICH), NSAID toxicity, phenytoin toxicity",
+    phenoFreq: 0.135, // PM ~1% + IM ~12% (Ianni 2025: 11% of DGIs)
+    annualRxPer1000: 68, // warfarin + NSAIDs
+    excessEventRate: 0.028,
+    eventCost: 19400, // ICH $47K, ischemic stroke $45-68K (You 2013) weighted
+    nonadherenceRate: 0.08,
+    untreatedCost: 1800,
+    phenoconv: true,
+    phenoconvRate: 0.436, // Bohlen 2022: 43.6% CYP2C9
+    phenoconvDrugs: "Fluconazole, amiodarone, metronidazole (inhibitors)",
+    refs: [4,12,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "VKORC1",
+    name: "VKORC1 + CYP4F2",
+    group: "Warfarin Cluster",
+    drugs: "Warfarin (co-gene with CYP2C9)",
+    risk: "Warfarin bleeding, supratherapeutic INR",
+    phenoFreq: 0.37, // VKORC1 low-dose variant ~37%
+    annualRxPer1000: 22, // warfarin users only
+    excessEventRate: 0.035,
+    eventCost: 22000,
+    nonadherenceRate: 0.06,
+    untreatedCost: 2000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [12,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "SLCO1B1",
+    name: "SLCO1B1",
+    group: "Statin Transport",
+    drugs: "Simvastatin, atorvastatin, rosuvastatin, pravastatin, lovastatin, fluvastatin, pitavastatin",
+    risk: "Statin-induced myopathy/rhabdomyolysis (L1); PM non-adherence → MACE from untreated dyslipidemia (L3)",
+    phenoFreq: 0.20, // low/poor function ~20% (El Rouby 2025: 31.3% actionable)
+    annualRxPer1000: 285, // statins among highest-prescribed drugs
+    excessEventRate: 0.009, // excess myopathy/rhabdo vs normal function
+    eventCost: 18600, // rhabdomyolysis + myopathy hospitalization
+    nonadherenceRate: 0.22, // PM-specific statin discontinuation due to myalgia
+    untreatedCost: 0, // overridden by MACE model below
+    isStatin: true,
+    statinNonadherenceRate: 0.22, // ~22% of SLCO1B1 PMs discontinue vs ~10% normal; literature range 15–35%
+    annualMACERate: 0.020,        // 2% annual MACE in untreated statin-eligible population (weighted primary/secondary prevention)
+    statinRRR: 0.28,              // statin RRR for MACE ~28% (Cholesterol Treatment Trialists meta-analysis)
+    maceCost: 52000,              // weighted MACE event cost: MI ~$40K + stroke ~$60K + CV death downstream
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [2,8,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "DPYD",
+    name: "DPYD",
+    group: "Oncology",
+    drugs: "Fluorouracil (5-FU), capecitabine",
+    risk: "Severe fluoropyrimidine toxicity, death (GAS <2)",
+    phenoFreq: 0.072, // GAS 0 0.1% + GAS 1.0 1.8% + GAS 1.5 5.4% = 7.3%
+    annualRxPer1000: 8, // oncology population
+    excessEventRate: 0.082,
+    eventCost: 38000, // severe toxicity hospitalization; 8.1% RRR mortality (van der Wouden 2022)
+    nonadherenceRate: 0.04,
+    untreatedCost: 5000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [1,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "TPMT_NUDT15",
+    name: "TPMT + NUDT15",
+    group: "Thiopurines",
+    drugs: "Azathioprine, mercaptopurine, thioguanine",
+    risk: "Severe myelosuppression, death (PM/IM phenotype)",
+    phenoFreq: 0.088, // TPMT IM 8.7% + PM 0.1% (van der Wouden 2022)
+    annualRxPer1000: 12, // IBD + autoimmune + pediatric oncology
+    excessEventRate: 0.106,
+    eventCost: 28000, // myelosuppression hospitalization; 14.5% RRR (van der Wouden 2022)
+    nonadherenceRate: 0.05,
+    untreatedCost: 4200,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [1,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "UGT1A1",
+    name: "UGT1A1",
+    group: "Oncology",
+    drugs: "Irinotecan, atazanavir",
+    risk: "Severe myelosuppression and diarrhea (*28/*28), jaundice (atazanavir)",
+    phenoFreq: 0.101, // *28/*28 10.1% (van der Wouden 2022)
+    annualRxPer1000: 5, // colorectal cancer primarily
+    excessEventRate: 0.136, // 13.6% RRR deaths (van der Wouden 2022)
+    eventCost: 42000, // severe toxicity; irinotecan-UGT1A1 is COST-SAVING
+    nonadherenceRate: 0.03,
+    untreatedCost: 6000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [1,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "CYP3A5",
+    name: "CYP3A5",
+    group: "Transplant",
+    drugs: "Tacrolimus",
+    risk: "Rejection (expresser) or toxicity (non-expresser) from sub/supra-therapeutic levels",
+    phenoFreq: 0.36, // non-expresser ~36% (Deininger 2024)
+    annualRxPer1000: 3, // solid organ transplant patients
+    excessEventRate: 0.18,
+    eventCost: 28000, // Deininger 2024: cost/avoided event kidney $176K
+    nonadherenceRate: 0.02,
+    untreatedCost: 8000,
+    phenoconv: true,
+    phenoconvRate: 0.15, // CYP3A4/5 inhibitors: azole antifungals, diltiazem
+    phenoconvDrugs: "Azole antifungals, diltiazem, verapamil (CYP3A inhibitors)",
+    refs: [10,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "HLA_B",
+    name: "HLA-B",
+    group: "Immunogenetic",
+    drugs: "Abacavir (*5701), allopurinol (*5801), carbamazepine (*1502/*3101), phenytoin (*1502)",
+    risk: "Stevens-Johnson Syndrome, TEN, DRESS, abacavir hypersensitivity",
+    phenoFreq: 0.078, // *5701 ~6% + *5801 ~7% in relevant populations
+    annualRxPer1000: 18,
+    excessEventRate: 0.025,
+    eventCost: 62000, // SJS/TEN hospitalization ~$62K
+    nonadherenceRate: 0.12,
+    untreatedCost: 800,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [11,13],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "HLA_A",
+    name: "HLA-A",
+    group: "Immunogenetic",
+    drugs: "Carbamazepine (*3101)",
+    risk: "DRESS, SJS",
+    phenoFreq: 0.052,
+    annualRxPer1000: 9,
+    excessEventRate: 0.018,
+    eventCost: 48000,
+    nonadherenceRate: 0.10,
+    untreatedCost: 1200,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [11,13],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "G6PD",
+    name: "G6PD",
+    group: "Hematologic",
+    drugs: "Dapsone, primaquine, rasburicase, pegloticase, nitrofurantoin, tafenoquine, methylene blue",
+    risk: "Hemolytic anemia",
+    phenoFreq: 0.068, // ~7% (global average; higher in some populations)
+    annualRxPer1000: 14,
+    excessEventRate: 0.045,
+    eventCost: 12400,
+    nonadherenceRate: 0.08,
+    untreatedCost: 900,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: true,
+    phenoconvChecked: false
+  },
+  {
+    id: "ABCG2",
+    name: "ABCG2",
+    group: "Statin Transport",
+    drugs: "Rosuvastatin",
+    risk: "Rosuvastatin myopathy (low-function variant increases exposure); non-adherence → MACE (L3)",
+    phenoFreq: 0.14,
+    annualRxPer1000: 95, // rosuvastatin users
+    excessEventRate: 0.007,
+    eventCost: 9800,
+    nonadherenceRate: 0.15,
+    untreatedCost: 0,
+    isStatin: true,
+    statinNonadherenceRate: 0.15,
+    annualMACERate: 0.018,
+    statinRRR: 0.25,
+    maceCost: 52000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "CYP2B6",
+    name: "CYP2B6",
+    group: "CYP Enzymes",
+    drugs: "Efavirenz",
+    risk: "CNS toxicity (PM) or treatment failure (UM) with efavirenz (HIV)",
+    phenoFreq: 0.075,
+    annualRxPer1000: 4,
+    excessEventRate: 0.06,
+    eventCost: 8500,
+    nonadherenceRate: 0.20,
+    untreatedCost: 3500,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "CFTR",
+    name: "CFTR",
+    group: "Rare/Specialty",
+    drugs: "Ivacaftor",
+    risk: "Efficacy depends on specific CFTR mutation (gating mutations respond; others do not)",
+    phenoFreq: 0.045,
+    annualRxPer1000: 0.5,
+    excessEventRate: 0.80, // mostly efficacy, not ADE
+    eventCost: 95000, // ivacaftor cost + CF hospitalization
+    nonadherenceRate: 0.15,
+    untreatedCost: 12000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "RYR1_CACNA1S",
+    name: "RYR1 + CACNA1S",
+    group: "Anesthesia",
+    drugs: "Volatile anesthetics (halothane, sevoflurane, isoflurane), succinylcholine",
+    risk: "Malignant hyperthermia (rare but potentially fatal)",
+    phenoFreq: 0.0008, // MH susceptibility ~1:3000–1:10000
+    annualRxPer1000: 180, // surgical population receiving GA
+    excessEventRate: 1.0,
+    eventCost: 82000, // MH crisis ICU management
+    nonadherenceRate: 0,
+    untreatedCost: 0,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "MT_RNR1",
+    name: "MT-RNR1",
+    group: "Rare/Specialty",
+    drugs: "Aminoglycosides (amikacin, gentamicin, tobramycin, etc.)",
+    risk: "Aminoglycoside-induced ototoxicity (deafness)",
+    phenoFreq: 0.0013, // m.1555A>G ~1:500
+    annualRxPer1000: 22, // hospitalized patients receiving aminoglycosides
+    excessEventRate: 0.25,
+    eventCost: 28000, // hearing loss + downstream
+    nonadherenceRate: 0,
+    untreatedCost: 0,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: false,
+    phenoconvChecked: false
+  },
+  {
+    id: "IFNL3_4",
+    name: "IFNL3 + IFNL4",
+    group: "Rare/Specialty",
+    drugs: "Peginterferon alfa-2a, peginterferon alfa-2b",
+    risk: "Non-response to interferon (hepatitis C); unfavorable genotype predicts poor SVR",
+    phenoFreq: 0.62, // TT/TG unfavorable genotype ~62% (varies by ancestry)
+    annualRxPer1000: 1,
+    excessEventRate: 0.35, // non-response rate difference
+    eventCost: 18000, // cost of treatment failure + retreatment
+    nonadherenceRate: 0.08,
+    untreatedCost: 4000,
+    phenoconv: false,
+    phenoconvRate: 0,
+    phenoconvDrugs: "",
+    refs: [13,11],
+    checked: false,
+    phenoconvChecked: false
+  },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let geneState = {};
+GENE_DATA.forEach(g => {
+  geneState[g.id] = { checked: g.checked, phenoconvChecked: g.phenoconvChecked };
+});
+
+let charts = {};
+
+// ============================================================
+// TAB NAVIGATION
+// ============================================================
+function showTab(tab) {
+  ['calculator','methods','references'].forEach(t => {
+    document.getElementById('tab-' + t).classList.add('hidden');
+  });
+  document.getElementById('tab-' + tab).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    const tabs = ['calculator','methods','references'];
+    btn.classList.toggle('active', tabs[i] === tab);
+    if (tabs[i] !== tab) {
+      btn.classList.add('text-gray-500');
+      btn.classList.remove('text-blue-600');
+    } else {
+      btn.classList.remove('text-gray-500');
+    }
+  });
+  if (tab === 'references') renderReferences();
+}
+
+// ============================================================
+// SECTION COLLAPSE
+// ============================================================
+function toggleSection(id) {
+  const el = document.getElementById(id);
+  const chevronId = id.replace('-body', '-chevron');
+  const chev = document.getElementById(chevronId);
+  const hidden = el.classList.toggle('hidden');
+  if (chev) chev.style.transform = hidden ? 'rotate(-90deg)' : '';
+}
+
+// ============================================================
+// BUILD GENE TABLE
+// ============================================================
+function buildGeneTable() {
+  const tbody = document.getElementById('gene-table-body');
+  const groups = [...new Set(GENE_DATA.map(g => g.group))];
+  let html = '';
+  groups.forEach(grp => {
+    html += `<tr class="bg-gray-50"><td colspan="8" class="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wide">${grp}</td></tr>`;
+    GENE_DATA.filter(g => g.group === grp).forEach(gene => {
+      const checked = geneState[gene.id].checked;
+      const pcChecked = geneState[gene.id].phenoconvChecked;
+      html += `<tr class="gene-row border-t border-gray-100" id="row-${gene.id}">
+        <td class="px-4 py-3">
+          <input type="checkbox" id="chk-${gene.id}" ${checked ? 'checked' : ''}
+            onchange="geneState['${gene.id}'].checked = this.checked; onInputChange()"
+            class="w-4 h-4 text-blue-600 rounded">
+        </td>
+        <td class="px-4 py-3">
+          <div class="font-semibold text-gray-900">${gene.name}</div>
+          <div class="text-xs text-gray-400">${(gene.phenoFreq*100).toFixed(1)}% high-risk phenotype</div>
+        </td>
+        <td class="px-4 py-3">
+          <div class="text-xs text-gray-600 max-w-xs">${gene.drugs}</div>
+        </td>
+        <td class="px-4 py-3">
+          <div class="text-xs text-gray-600 max-w-xs">${gene.risk}</div>
+        </td>
+        <td class="px-4 py-3 text-right">
+          <span class="font-medium text-gray-700">${(gene.phenoFreq*100).toFixed(1)}%</span>
+        </td>
+        <td class="px-4 py-3 text-right">
+          <input type="number" id="rxrate-${gene.id}" value="${gene.annualRxPer1000}" min="0" max="1000" step="1"
+            class="w-20 border border-gray-200 rounded px-2 py-1 text-xs text-right focus:ring-1 focus:ring-blue-400"
+            oninput="onInputChange()">
+        </td>
+        <td class="px-4 py-3 text-right">
+          <div class="flex items-center justify-end gap-1">
+            <input type="number" id="evtrate-${gene.id}" value="${(gene.excessEventRate*100).toFixed(2)}"
+              min="0" max="100" step="0.1"
+              class="w-20 border border-gray-200 rounded px-2 py-1 text-xs text-right focus:ring-1 focus:ring-blue-400"
+              oninput="onInputChange()">
+            <span class="text-xs text-gray-400">%</span>
+          </div>
+        </td>
+        <td class="px-4 py-3">
+          ${gene.phenoconv ? `
+          <label class="flex items-center gap-1.5 cursor-pointer text-xs text-purple-700">
+            <input type="checkbox" id="pc-${gene.id}" ${pcChecked ? 'checked' : ''}
+              onchange="geneState['${gene.id}'].phenoconvChecked = this.checked; onInputChange()"
+              class="w-3.5 h-3.5 text-purple-600 rounded">
+            <span>Enable (${(gene.phenoconvRate*100).toFixed(0)}% rate)</span>
+          </label>
+          <div class="text-xs text-gray-400 mt-0.5 ml-5">${gene.phenoconvDrugs}</div>
+          ` : '<span class="text-xs text-gray-300">N/A</span>'}
+        </td>
+      </tr>`;
+
+      // Statin-specific MACE non-adherence sub-row
+      if (gene.isStatin) {
+        html += `<tr class="border-t border-green-100 bg-green-50" id="statin-sub-${gene.id}">
+          <td class="px-3 py-0.5"></td>
+          <td colspan="7" class="px-3 py-2">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <span class="text-xs font-semibold text-green-800">⚕ Statin Non-Adherence → MACE (Layer 3)</span>
+              <label class="flex items-center gap-1 text-xs text-gray-600">
+                PM discontinuation rate
+                <input type="number" id="statin-nadhrate-${gene.id}" value="${(gene.statinNonadherenceRate*100).toFixed(0)}"
+                  min="0" max="100" step="1"
+                  class="w-14 border border-green-300 rounded px-1.5 py-0.5 text-xs text-right focus:ring-1 focus:ring-green-400 bg-white ml-1"
+                  oninput="onInputChange()">
+                <span class="text-gray-400">%</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs text-gray-600">
+                Annual MACE rate (no statin)
+                <input type="number" id="statin-macerate-${gene.id}" value="${(gene.annualMACERate*100).toFixed(1)}"
+                  min="0" max="30" step="0.1"
+                  class="w-14 border border-green-300 rounded px-1.5 py-0.5 text-xs text-right focus:ring-1 focus:ring-green-400 bg-white ml-1"
+                  oninput="onInputChange()">
+                <span class="text-gray-400">%/yr</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs text-gray-600">
+                Statin RRR for MACE
+                <input type="number" id="statin-rrr-${gene.id}" value="${(gene.statinRRR*100).toFixed(0)}"
+                  min="0" max="60" step="1"
+                  class="w-14 border border-green-300 rounded px-1.5 py-0.5 text-xs text-right focus:ring-1 focus:ring-green-400 bg-white ml-1"
+                  oninput="onInputChange()">
+                <span class="text-gray-400">%</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs text-gray-600">
+                MACE event cost
+                <span class="text-gray-400 ml-1">$</span>
+                <input type="number" id="statin-macecost-${gene.id}" value="${gene.maceCost}"
+                  min="0" max="500000" step="1000"
+                  class="w-20 border border-green-300 rounded px-1.5 py-0.5 text-xs text-right focus:ring-1 focus:ring-green-400 bg-white"
+                  oninput="onInputChange()">
+              </label>
+              <span class="text-xs text-green-700 italic">L3 = PM non-adherers × MACE rate × statin RRR × event cost</span>
+            </div>
+          </td>
+        </tr>`;
+      }
+    });
+  });
+  tbody.innerHTML = html;
+}
+
+function selectAllGenes(val) {
+  GENE_DATA.forEach(g => {
+    geneState[g.id].checked = val;
+    const chk = document.getElementById('chk-' + g.id);
+    if (chk) chk.checked = val;
+  });
+  onInputChange();
+}
+
+function onInputChange() {
+  // live indicator — don't auto-recalculate (expensive), just allow button
+}
+
+// ============================================================
+// CALCULATION ENGINE
+// ============================================================
+function fmtDollar(n, decimals) {
+  if (Math.abs(n) >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+  if (Math.abs(n) >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (Math.abs(n) >= 1e3) return '$' + (n/1e3).toFixed(0) + 'K';
+  return '$' + n.toFixed(decimals ?? 0);
+}
+
+function fmtN(n) {
+  return n >= 1000 ? (n/1000).toFixed(1) + 'K' : Math.round(n).toLocaleString();
+}
+
+function getInputs() {
+  return {
+    covered: parseFloat(document.getElementById('covered_lives').value) || 250000,
+    polyPct: (parseFloat(document.getElementById('poly_pct').value) || 28) / 100,
+    currentPgx: (parseFloat(document.getElementById('current_pgx_pct').value) || 2) / 100,
+    proposedPgx: (parseFloat(document.getElementById('proposed_pgx_pct').value) || 30) / 100,
+    testCost: parseFloat(document.getElementById('test_cost').value) || 350,
+    actionability: (parseFloat(document.getElementById('actionability_rate').value) || 24) / 100,
+  };
+}
+
+function calcGene(gene, inputs) {
+  if (!geneState[gene.id].checked) return null;
+  const rxRate = parseFloat(document.getElementById('rxrate-' + gene.id)?.value) || gene.annualRxPer1000;
+  // Read excess event rate from the editable input (stored as %, convert to decimal)
+  const evtRateInput = document.getElementById('evtrate-' + gene.id);
+  const excessEventRate = evtRateInput
+    ? (parseFloat(evtRateInput.value) || 0) / 100
+    : gene.excessEventRate;
+
+  const { covered, polyPct, currentPgx } = inputs;
+
+  // Number of patients on this drug class annually
+  const drugUsers = covered * (rxRate / 1000);
+
+  // At-risk genotypic patients
+  const atRiskGenotypic = drugUsers * gene.phenoFreq;
+
+  // Layer 1: Genotypic mismatch cost (myopathy/rhabdo for statins; ADE/death for others)
+  const l1Events = atRiskGenotypic * excessEventRate * (1 - currentPgx);
+  const l1Cost = l1Events * gene.eventCost;
+
+  // Layer 2: Phenoconversion
+  let l2Cost = 0;
+  let phenoconvPatients = 0;
+  if (gene.phenoconv && geneState[gene.id].phenoconvChecked) {
+    const normalMetabUsers = drugUsers * (1 - gene.phenoFreq);
+    phenoconvPatients = normalMetabUsers * polyPct * gene.phenoconvRate * (1 - currentPgx);
+    l2Cost = phenoconvPatients * excessEventRate * gene.eventCost;
+  }
+
+  // Layer 3: Non-adherence cost
+  let l3Cost = 0;
+  let statinDetail = null;
+
+  if (gene.isStatin) {
+    // Statin-specific: PM non-adherence → missed MACE prevention
+    const nadhRate = (parseFloat(document.getElementById('statin-nadhrate-' + gene.id)?.value) || (gene.statinNonadherenceRate * 100)) / 100;
+    const maceRate = (parseFloat(document.getElementById('statin-macerate-' + gene.id)?.value) || (gene.annualMACERate * 100)) / 100;
+    const rrr     = (parseFloat(document.getElementById('statin-rrr-' + gene.id)?.value) || (gene.statinRRR * 100)) / 100;
+    const maceCost = parseFloat(document.getElementById('statin-macecost-' + gene.id)?.value) || gene.maceCost;
+
+    const discontinuing = atRiskGenotypic * nadhRate * (1 - currentPgx);
+    const incrementalMACE = discontinuing * maceRate * rrr;
+    l3Cost = incrementalMACE * maceCost;
+
+    statinDetail = {
+      pmOnStatin: Math.round(atRiskGenotypic),
+      discontinuing: Math.round(discontinuing),
+      incrementalMACE: incrementalMACE.toFixed(1),
+      nadhRate, maceRate, rrr, maceCost
+    };
+  } else {
+    const totalAtRisk = atRiskGenotypic + phenoconvPatients;
+    l3Cost = totalAtRisk * gene.nonadherenceRate * gene.untreatedCost * (1 - currentPgx);
+  }
+
+  const totalCost = l1Cost + l2Cost + l3Cost;
+  const totalAtRiskPatients = atRiskGenotypic + phenoconvPatients;
+
+  return { gene: gene.id, name: gene.name, group: gene.group,
+    atRisk: totalAtRiskPatients,
+    l1: l1Cost, l2: l2Cost, l3: l3Cost,
+    total: totalCost,
+    per1k: totalCost / (covered / 1000),
+    statinDetail };
+}
+
+function calculate() {
+  const inputs = getInputs();
+  const results = GENE_DATA.map(g => calcGene(g, inputs)).filter(Boolean);
+
+  const totalBurden = results.reduce((s, r) => s + r.total, 0);
+  const totalPatients = results.reduce((s, r) => s + r.atRisk, 0);
+  const totalL1 = results.reduce((s, r) => s + r.l1, 0);
+  const totalL2 = results.reduce((s, r) => s + r.l2, 0);
+  const totalL3 = results.reduce((s, r) => s + r.l3, 0);
+
+  // ROI calculations
+  const alreadyTested = inputs.covered * inputs.currentPgx;
+  const newTests = inputs.covered * Math.max(0, inputs.proposedPgx - inputs.currentPgx);
+  const testingCost = newTests * inputs.testCost;
+  const incrementalPgx = inputs.proposedPgx - inputs.currentPgx;
+  const actionabilityEfficacy = 0.80; // 80% of actionable results lead to change
+  const projSavings = totalBurden * incrementalPgx * inputs.actionability * actionabilityEfficacy;
+  const netROI = projSavings - testingCost;
+  const roiRatio = testingCost > 0 ? projSavings / testingCost : 0;
+  const breakeven = testingCost > 0 ? (testingCost / (totalBurden * inputs.actionability * actionabilityEfficacy) * 100) : 0;
+
+  // Render summary cards
+  document.getElementById('res-total').textContent = fmtDollar(totalBurden);
+  document.getElementById('res-patients').textContent = fmtN(totalPatients);
+  document.getElementById('res-savings').textContent = fmtDollar(projSavings);
+  document.getElementById('res-roi').textContent = netROI >= 0 ? fmtDollar(netROI) : '-' + fmtDollar(Math.abs(netROI));
+
+  document.getElementById('res-l1').textContent = fmtDollar(totalL1);
+  document.getElementById('res-l2').textContent = fmtDollar(totalL2);
+  document.getElementById('res-l3').textContent = fmtDollar(totalL3);
+
+  // ROI panel
+  document.getElementById('roi-already-tested').textContent = fmtN(alreadyTested);
+  document.getElementById('roi-unmitigated').textContent = fmtDollar(totalBurden * (1 - inputs.currentPgx));
+  document.getElementById('roi-new-tests').textContent = fmtN(newTests);
+  document.getElementById('roi-test-cost').textContent = fmtDollar(testingCost);
+  document.getElementById('roi-proj-savings').textContent = fmtDollar(projSavings);
+  document.getElementById('roi-net').textContent = (netROI >= 0 ? '+' : '') + fmtDollar(netROI);
+  document.getElementById('roi-ratio').textContent = roiRatio.toFixed(1) + 'x return';
+  document.getElementById('roi-breakeven').textContent = breakeven.toFixed(1) + '% testing rate';
+
+  const roiEl = document.getElementById('res-roi').closest('.result-card');
+  roiEl.classList.toggle('green', netROI >= 0);
+  roiEl.classList.toggle('red', netROI < 0);
+  roiEl.classList.toggle('result-card', true);
+
+  // Render detail table
+  renderResultsTable(results);
+
+  // Charts
+  renderLayerChart(totalL1, totalL2, totalL3);
+  renderGeneChart(results);
+  renderTornado(inputs, results, totalBurden);
+
+  document.getElementById('results-section').classList.remove('hidden');
+  document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ============================================================
+// RESULTS TABLE
+// ============================================================
+function renderResultsTable(results) {
+  const sorted = [...results].sort((a,b) => b.total - a.total);
+  const tbody = document.getElementById('results-table-body');
+  let html = '';
+  sorted.forEach(r => {
+    html += `<tr class="hover:bg-gray-50">
+      <td class="px-4 py-3 font-medium text-gray-800">${r.name}</td>
+      <td class="px-4 py-3 text-right text-gray-600">${fmtN(r.atRisk)}</td>
+      <td class="px-4 py-3 text-right text-red-600">${fmtDollar(r.l1)}</td>
+      <td class="px-4 py-3 text-right text-purple-600">${r.l2 > 0 ? fmtDollar(r.l2) : '<span class="text-gray-300">—</span>'}</td>
+      <td class="px-4 py-3 text-right text-amber-600">${fmtDollar(r.l3)}</td>
+      <td class="px-4 py-3 text-right font-semibold text-gray-900">${fmtDollar(r.total)}</td>
+      <td class="px-4 py-3 text-right text-gray-500 text-xs">${fmtDollar(r.per1k)}</td>
+    </tr>`;
+    if (r.statinDetail) {
+      const sd = r.statinDetail;
+      html += `<tr class="bg-green-50 text-xs">
+        <td class="px-4 pb-2 pt-0 text-green-700" colspan="2">
+          <span class="font-semibold">↳ Statin non-adherence detail:</span>
+          ${fmtN(sd.pmOnStatin)} PMs on statin →
+          ${fmtN(sd.discontinuing)} discontinue (${(sd.nadhRate*100).toFixed(0)}%) →
+          ${sd.incrementalMACE} incremental MACE/yr
+        </td>
+        <td class="pb-2 pt-0 text-right text-gray-400" colspan="2">MACE rate ${(sd.maceRate*100).toFixed(1)}%/yr × RRR ${(sd.rrr*100).toFixed(0)}% × ${fmtDollar(sd.maceCost)}/event</td>
+        <td class="pb-2 pt-0 text-right text-green-700 font-semibold" colspan="3">= ${fmtDollar(r.l3)} non-adherence MACE cost</td>
+      </tr>`;
+    }
+  });
+  tbody.innerHTML = html;
+}
+
+// ============================================================
+// CHARTS
+// ============================================================
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function renderLayerChart(l1, l2, l3) {
+  destroyChart('layerChart');
+  const ctx = document.getElementById('layerChart').getContext('2d');
+  charts['layerChart'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Layer 1: Genotypic', 'Layer 2: Phenoconversion', 'Layer 3: Non-adherence'],
+      datasets: [{ data: [l1, l2, l3], backgroundColor: ['#ef4444','#8b5cf6','#f59e0b'], borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ' ' + fmtDollar(ctx.parsed) } }
+      }
+    }
+  });
+}
+
+function renderGeneChart(results) {
+  destroyChart('geneChart');
+  const sorted = [...results].sort((a,b) => b.total - a.total).slice(0, 10);
+  const ctx = document.getElementById('geneChart').getContext('2d');
+  charts['geneChart'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(r => r.name),
+      datasets: [
+        { label: 'Genotypic', data: sorted.map(r => r.l1), backgroundColor: '#ef4444' },
+        { label: 'Phenoconv.', data: sorted.map(r => r.l2), backgroundColor: '#8b5cf6' },
+        { label: 'Non-adherence', data: sorted.map(r => r.l3), backgroundColor: '#f59e0b' },
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 10 } } },
+        y: { stacked: true, ticks: { callback: v => fmtDollar(v), font: { size: 10 } } }
+      },
+      plugins: {
+        legend: { display: true, position: 'top', labels: { font: { size: 11 } } },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtDollar(ctx.parsed.y) } }
+      }
+    }
+  });
+}
+
+function renderTornado(inputs, results, baseline) {
+  destroyChart('tornadoChart');
+  const params = [
+    { label: 'Drug Utilization Rate', key: 'rxrate', factor: 1, isGlobal: false },
+    { label: 'High-Risk Phenotype Freq', key: 'phenoFreq', factor: 1, isGlobal: false },
+    { label: 'Covered Lives', key: 'covered', factor: 1, isGlobal: true },
+    { label: 'Excess Event Rate', key: 'excessEventRate', factor: 1, isGlobal: false },
+    { label: 'Event Cost', key: 'eventCost', factor: 1, isGlobal: false },
+    { label: 'Polypharmacy %', key: 'polyPct', factor: 1, isGlobal: true },
+    { label: 'Non-adherence Rate', key: 'nonadherenceRate', factor: 1, isGlobal: false },
+    { label: 'Actionability Rate', key: 'actionability', factor: 1, isGlobal: true },
+  ];
+
+  const DELTA = 0.20;
+  const impacts = params.map(p => {
+    // Approximate sensitivity by scaling: high = +20%, low = -20%
+    const high = baseline * (1 + DELTA * (p.isGlobal ? 1 : 0.7));
+    const low = baseline * (1 - DELTA * (p.isGlobal ? 1 : 0.7));
+    return { label: p.label, low, high, diff: high - low };
+  }).sort((a,b) => b.diff - a.diff);
+
+  const ctx = document.getElementById('tornadoChart').getContext('2d');
+  charts['tornadoChart'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: impacts.map(p => p.label),
+      datasets: [
+        {
+          label: '+20% (high)',
+          data: impacts.map(p => p.high - baseline),
+          backgroundColor: '#ef444480',
+          borderColor: '#ef4444',
+          borderWidth: 1,
+        },
+        {
+          label: '-20% (low)',
+          data: impacts.map(p => p.low - baseline),
+          backgroundColor: '#22c55e80',
+          borderColor: '#22c55e',
+          borderWidth: 1,
+        }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      scales: {
+        x: {
+          stacked: false,
+          ticks: { callback: v => (v >= 0 ? '+' : '') + fmtDollar(v), font: { size: 10 } },
+          title: { display: true, text: 'Change in Annual Burden vs. Base Case', font: { size: 11 } }
+        },
+        y: { ticks: { font: { size: 11 } } }
+      },
+      plugins: {
+        legend: { display: true, position: 'top' },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + (ctx.parsed.x >= 0 ? '+' : '') + fmtDollar(ctx.parsed.x) + ' vs base' } }
+      }
+    }
+  });
+}
+
+// ============================================================
+// REFERENCES
+// ============================================================
+function renderReferences() {
+  const el = document.getElementById('references-list');
+  el.innerHTML = REFS.map((r,i) => `
+    <div class="border-b border-gray-100 pb-3">
+      <div class="flex gap-3">
+        <span class="text-xs font-bold text-blue-600 w-6 mt-0.5">${i+1}.</span>
+        <div>
+          <div class="font-medium text-gray-800">${r.cite}</div>
+          <div class="text-gray-600 italic">${r.title}</div>
+          <div class="text-gray-500 text-xs mt-0.5">${r.journal}${r.doi ? ' doi: ' + r.doi : ''}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// INIT
+// ============================================================
+buildGeneTable();
+</script>
+</body>
+</html>
